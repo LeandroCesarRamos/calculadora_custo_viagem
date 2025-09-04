@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de Custo de Viagem</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; padding: 80px; }
+    .container {
+      background: #a6a2a2;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 410px;
+      margin: auto;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: left;
+    }
+    form {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .botoes {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    label {
+      display: block;
+      margin-top: 15px;
+      width: 100%;
+      max-width: 300px;
+      text-align: left;
+    }
+    input {
+      width: 100%;
+      max-width: 300px;
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+      text-align: left;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      background: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { background: #0056b3; }
+    .resultado { margin-top: 20px; font-size: 1.1em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Calculadora de Custo de Viagem🚗</h2>
+    <form id="formViagem">
+  <label for="marca">Marca do carro:</label>
+  <input type="text" id="marca" required>
+  <label for="modelo">Modelo do carro:</label>
+  <input type="text" id="modelo" required>
+  <label for="cor">Cor do carro:</label>
+  <input type="text" id="cor" required>
+  <label for="consumo">Consumo (Km/litro):</label>
+  <input type="number" id="consumo" step="0.1" min="0.1" required>
+  <label for="localA">Local A (origem):</label>
+  <input type="text" id="localA" required placeholder="Ex: São Paulo, SP">
+  <label for="localB">Local B (destino):</label>
+  <input type="text" id="localB" required placeholder="Ex: Rio de Janeiro, RJ">
+  <label for="precoCombustivel">Preço do combustível (R$):</label>
+  <input type="number" id="precoCombustivel" step="0.01" min="0.01" required>
+  <div class="botoes">
+    <button type="submit">Calcular</button>
+    <button type="button" id="btnLimpar">Limpar</button>
+  </div>
+    </form>
+    <div class="resultado" id="resultado"></div>
+  </div>
+  <script>
+    class Carro {
+      constructor(marca, modelo, cor, consumo) {
+        this.marca = marca;
+        this.modelo = modelo;
+        this.cor = cor;
+        this.consumo = consumo;
+      }
+      calcularCusto(kmRodados, precoCombustivel) {
+        return (kmRodados / this.consumo) * precoCombustivel;
+      }
+      descrever(kmRodados, precoCombustivel) {
+        const custo = this.calcularCusto(kmRodados, precoCombustivel);
+        return `Marca: ${this.marca} | Modelo: ${this.modelo} | Cor: ${this.cor} | Consumo: ${this.consumo} Km/litro | Distância: ${kmRodados} Km | Custo da Viagem: R$ ${custo.toFixed(2)}`;
+      }
+    }
+
+    async function buscarCoordenadas(endereco) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(endereco)}`;
+      const resposta = await fetch(url);
+      const dados = await resposta.json();
+      if (dados.length === 0) throw new Error('Endereço não encontrado: ' + endereco);
+      return { lat: dados[0].lat, lon: dados[0].lon };
+    }
+
+    async function calcularDistanciaOSRM(origem, destino) {
+      const url = `https://router.project-osrm.org/route/v1/driving/${origem.lon},${origem.lat};${destino.lon},${destino.lat}?overview=false`;
+      const resposta = await fetch(url);
+      const dados = await resposta.json();
+      if (!dados.routes || dados.routes.length === 0) throw new Error('Não foi possível calcular a rota.');
+      // Distância em metros, converte para km
+      return dados.routes[0].distance / 1000;
+    }
+
+    document.getElementById('formViagem').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const marca = document.getElementById('marca').value;
+      const modelo = document.getElementById('modelo').value;
+      const cor = document.getElementById('cor').value;
+      const consumo = parseFloat(document.getElementById('consumo').value);
+      const localA = document.getElementById('localA').value;
+      const localB = document.getElementById('localB').value;
+      const precoCombustivel = parseFloat(document.getElementById('precoCombustivel').value);
+      const resultadoDiv = document.getElementById('resultado');
+      resultadoDiv.textContent = 'Calculando custo da viagem...';
+      if (consumo <= 0) {
+        resultadoDiv.textContent = 'Consumo deve ser maior que zero.';
+        return;
+      }
+      try {
+        const origem = await buscarCoordenadas(localA);
+        const destino = await buscarCoordenadas(localB);
+        const kmRodados = await calcularDistanciaOSRM(origem, destino);
+        const carro = new Carro(marca, modelo, cor, consumo);
+        resultadoDiv.textContent = carro.descrever(kmRodados, precoCombustivel);
+      } catch (err) {
+        resultadoDiv.textContent = 'Erro: ' + err.message;
+      }
+    });
+
+    document.getElementById('btnLimpar').addEventListener('click', function() {
+      document.getElementById('formViagem').reset();
+      document.getElementById('resultado').textContent = '';
+    });
+  </script>
+</body>
+</html>
